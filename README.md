@@ -8,7 +8,7 @@ A full-stack prototype of a real-time adaptive routing system that prioritizes s
 - **Real routes and weather**: route geometry from OpenRouteService, live weather from Open-Meteo. Crowd density and construction zones are **simulated** (mock data) for the demo
 - **Dynamic Route Recommendations**: 2-4 route options with color-coded safety levels (green/yellow/red)
 - **Live Updates**: WebSocket-based real-time updates for weather, crowd density, and vehicle position
-- **Vehicle & Time Awareness**: Different safety calculations for Car, Truck, Bike, and Pedestrian modes, with Day/Night considerations
+- **Vehicle & Time Awareness**: Vehicle type picks the OpenRouteService profile and travel-time estimate; Day/Night plus the darkness layer adds a night penalty
 - **Dev Controls**: Trigger events like storms, crowd spikes, and construction zones to test real-time updates
 - **KPI Dashboard**: Safety score, weather conditions, and crowd trend visualization
 
@@ -37,11 +37,11 @@ A full-stack prototype of a real-time adaptive routing system that prioritizes s
 
 ### Backend Setup
 
-```bash
-cd server
-cp .env.example .env     # add your ORS_API_KEY
-npm install
-npm run dev
+```bash
+cd server
+cp .env.example .env     # add your ORS_API_KEY (see docs/SETUP_ORS.md)
+npm install
+npm run dev
 ```
 
 The server will run on `http://localhost:3001`
@@ -55,10 +55,10 @@ cd client
 cp .env.example .env
 ```
 
-2. Check that `.env` points at the backend:
-
-```
-VITE_API_URL=http://localhost:3001
+2. Check that `.env` points at the backend:
+
+```
+VITE_API_URL=http://localhost:3001
 ```
 
 3. Install dependencies and run:
