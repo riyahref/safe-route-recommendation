@@ -1,5 +1,5 @@
 import { computeSafetyScore } from '../safetyScore';
-import { Route, WeatherState, CrowdDensity } from '../../mockData';
+import { Route, WeatherState } from '../mockData';
 
 describe('computeSafetyScore', () => {
   const mockRoute: Route = {
@@ -17,16 +17,10 @@ describe('computeSafetyScore', () => {
     endsAt: Date.now() / 1000 + 3600,
   };
 
-  const normalCrowd: CrowdDensity[] = [
-    { segmentId: 's1', density: 'normal', value: 0.5 },
-    { segmentId: 's2', density: 'normal', value: 0.5 },
-  ];
-
   test('calculates base score correctly', () => {
     const result = computeSafetyScore(
       mockRoute,
       clearWeather,
-      normalCrowd,
       { vehicleType: 'car', timeOfDay: 'day' }
     );
 
@@ -34,7 +28,7 @@ describe('computeSafetyScore', () => {
     expect(result.base_score).toBeLessThanOrEqual(100);
   });
 
-  test('applies weather penalty for rain', () => {
+  test('storm layer applies a weather penalty when no live weather is given', () => {
     const rainWeather: WeatherState = {
       condition: 'rain',
       intensity: 0.7,
@@ -45,83 +39,71 @@ describe('computeSafetyScore', () => {
     const result = computeSafetyScore(
       mockRoute,
       rainWeather,
-      normalCrowd,
-      { vehicleType: 'car', timeOfDay: 'day' }
+      { vehicleType: 'car', timeOfDay: 'day' },
+      { storm: true }
     );
 
     expect(result.weather_penalty).toBeGreaterThan(0);
     expect(result.final_safety_score).toBeLessThan(result.base_score);
   });
 
-  test('applies darkness penalty at night', () => {
+  test('darkness layer applies a penalty at night', () => {
     const dayResult = computeSafetyScore(
       mockRoute,
       clearWeather,
-      normalCrowd,
-      { vehicleType: 'car', timeOfDay: 'day' }
+      { vehicleType: 'car', timeOfDay: 'day' },
+      { darkness: true }
     );
 
     const nightResult = computeSafetyScore(
       mockRoute,
       clearWeather,
-      normalCrowd,
-      { vehicleType: 'car', timeOfDay: 'night' }
+      { vehicleType: 'car', timeOfDay: 'night' },
+      { darkness: true }
     );
 
     expect(nightResult.darkness_penalty).toBeGreaterThan(0);
     expect(nightResult.final_safety_score).toBeLessThan(dayResult.final_safety_score);
   });
 
-  test('applies higher darkness penalty for pedestrians', () => {
-    const carResult = computeSafetyScore(
-      mockRoute,
-      clearWeather,
-      normalCrowd,
-      { vehicleType: 'car', timeOfDay: 'night' }
-    );
-
-    const pedestrianResult = computeSafetyScore(
-      mockRoute,
-      clearWeather,
-      normalCrowd,
-      { vehicleType: 'pedestrian', timeOfDay: 'night' }
-    );
-
-    expect(pedestrianResult.darkness_penalty).toBeGreaterThan(carResult.darkness_penalty);
-  });
-
-  test('applies crowd bonus for high density', () => {
-    const highCrowd: CrowdDensity[] = [
-      { segmentId: 's1', density: 'high', value: 0.9 },
-      { segmentId: 's2', density: 'high', value: 0.8 },
-    ];
-
+  test('darkness layer has no effect during the day', () => {
     const result = computeSafetyScore(
       mockRoute,
       clearWeather,
-      highCrowd,
-      { vehicleType: 'car', timeOfDay: 'day' }
+      { vehicleType: 'pedestrian', timeOfDay: 'day' },
+      { darkness: true }
     );
 
-    expect(result.crowd_penalty).toBeGreaterThan(0); // Positive = bonus
-    expect(result.final_safety_score).toBeGreaterThan(result.base_score);
+    expect(result.darkness_penalty).toBe(0);
   });
 
-  test('applies crowd penalty for low density', () => {
-    const lowCrowd: CrowdDensity[] = [
-      { segmentId: 's1', density: 'low', value: 0.2 },
-      { segmentId: 's2', density: 'low', value: 0.1 },
-    ];
-
+  test('simulated crowd value stays in its -5..+10 range without a crowd spike', () => {
     const result = computeSafetyScore(
       mockRoute,
       clearWeather,
-      lowCrowd,
       { vehicleType: 'car', timeOfDay: 'day' }
     );
 
-    expect(result.crowd_penalty).toBeLessThan(0); // Negative = penalty
-    expect(result.final_safety_score).toBeLessThan(result.base_score);
+    expect(result.crowd_penalty).toBeGreaterThanOrEqual(-5);
+    expect(result.crowd_penalty).toBeLessThanOrEqual(10);
+  });
+
+  test('crowd spike applies a distance-based penalty', () => {
+    const long = computeSafetyScore(
+      mockRoute, // 18 km
+      clearWeather,
+      { vehicleType: 'car', timeOfDay: 'day' },
+      { crowdSpike: true }
+    );
+    const short = computeSafetyScore(
+      { ...mockRoute, distance_km: 5 },
+      clearWeather,
+      { vehicleType: 'car', timeOfDay: 'day' },
+      { crowdSpike: true }
+    );
+
+    expect(long.crowd_penalty).toBe(20);
+    expect(short.crowd_penalty).toBe(10);
   });
 
   test('final score is clamped between 0 and 100', () => {
@@ -135,7 +117,6 @@ describe('computeSafetyScore', () => {
     const result = computeSafetyScore(
       mockRoute,
       stormWeather,
-      normalCrowd,
       { vehicleType: 'pedestrian', timeOfDay: 'night' }
     );
 

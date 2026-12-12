@@ -5,9 +5,10 @@ A full-stack prototype of a real-time adaptive routing system that prioritizes s
 ## Features
 
 - **Real-time Safety Scoring**: Deterministic formula that considers weather, crowd density, lighting, and construction
+- **Real routes and weather**: route geometry from OpenRouteService, live weather from Open-Meteo. Crowd density and construction zones are **simulated** (mock data) for the demo
 - **Dynamic Route Recommendations**: 2-4 route options with color-coded safety levels (green/yellow/red)
 - **Live Updates**: WebSocket-based real-time updates for weather, crowd density, and vehicle position
-- **Vehicle & Time Awareness**: Different safety calculations for Car, Truck, Bike, and Pedestrian modes, with Day/Night considerations
+- **Vehicle & Time Awareness**: Vehicle type picks the OpenRouteService profile and travel-time estimate; Day/Night plus the darkness layer adds a night penalty
 - **Dev Controls**: Trigger events like storms, crowd spikes, and construction zones to test real-time updates
 - **KPI Dashboard**: Safety score, weather conditions, and crowd trend visualization
 
@@ -18,11 +19,12 @@ A full-stack prototype of a real-time adaptive routing system that prioritizes s
 - Socket.IO for WebSocket real-time updates
 - TypeScript
 - In-memory data store (no database required)
+- OpenRouteService (routing) and Open-Meteo (weather, no key needed)
 
 ### Frontend
 - React + TypeScript
 - Vite
-- Mapbox GL JS (default, easily swappable to Leaflet)
+- Leaflet for the map
 - Zustand for state management
 - Recharts for data visualization
 - Tailwind CSS for styling
@@ -31,12 +33,13 @@ A full-stack prototype of a real-time adaptive routing system that prioritizes s
 
 ### Prerequisites
 - Node.js 18+ and npm
-- Mapbox account and access token ([Get one here](https://account.mapbox.com/))
+- A free OpenRouteService API key ([sign up](https://openrouteservice.org/dev/#/signup))
 
 ### Backend Setup
 
 ```bash
 cd server
+cp .env.example .env     # add your ORS_API_KEY (see docs/SETUP_ORS.md)
 npm install
 npm run dev
 ```
@@ -52,10 +55,9 @@ cd client
 cp .env.example .env
 ```
 
-2. Edit `.env` and add your Mapbox token:
+2. Check that `.env` points at the backend:
 
 ```
-VITE_MAPBOX_TOKEN=your_mapbox_token_here
 VITE_API_URL=http://localhost:3001
 ```
 
@@ -225,8 +227,8 @@ Sample API responses are included in `server/sample-responses/` for reference.
 
 ## Notes
 
-- The system uses mock data for demonstration purposes
-- Mapbox is the default map provider, but the code is structured to allow easy swapping to Leaflet
+- Routing and weather are real; crowd density and construction zones are simulated (`server/src/services/mockData.ts`)
+- The map is rendered with Leaflet
 - All scoring is deterministic and fully documented (no ML implementation)
 - The UI is minimal and production-like using Tailwind CSS
 

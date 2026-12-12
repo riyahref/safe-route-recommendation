@@ -76,7 +76,7 @@ export async function getWeatherData(lat: number, lng: number): Promise<WeatherD
       throw new Error(`Open-Meteo API error: ${response.status}`);
     }
 
-    const data: OpenMeteoResponse = await response.json();
+    const data = (await response.json()) as OpenMeteoResponse;
     
     // Extract current weather data
     const current = data.current;
